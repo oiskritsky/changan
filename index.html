@@ -65,11 +65,11 @@ MODEM 14400 ... CONNECT OK</p>
 </main>
 <script>
 /*CORE*/
-const PAIRS={Q05:'10',A05:'00',S05:{T:'90',S:'91',R:'52'}};
+const PAIRS={Q05:{V:'11',T:'10'},A05:{T:'00'},S05:{T:'90',S:'91',R:'52'}};
 function makeCode(model,tail,year){
   if(!/^[0-9]{0,6}$/.test(tail))return null;
   tail=tail.padEnd(6,'_');
-  const p=model==='S05'?PAIRS.S05[year]:PAIRS[model];
+  const p=PAIRS[model]&&PAIRS[model][year];
   if(!p)return null;
   const s=[0,3,2,5,1,4].map(i=>tail[i]).join('');
   return '*#'+s.slice(0,2)+p[0]+s.slice(2,4)+p[1]+s.slice(4)+'#*';
@@ -77,11 +77,11 @@ function makeCode(model,tail,year){
 /*END*/
 const $=id=>document.getElementById(id);
 let model='';
-const YEARS=[['T','2026'],['S','2025'],['R','2024']];
+const YEARS=[['V','2027'],['T','2026'],['S','2025'],['R','2024']];
 function render(){
   document.querySelectorAll('#models button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===model));
   const t=$('tail').value.trim();
-  const list=(model==='S05'?YEARS.map(([y,n])=>[n+' год (10-й символ VIN: '+y+')',makeCode(model,t,y)]):[['',makeCode(model,t)]]).filter(x=>x[1]);
+  const list=YEARS.map(([y,n])=>[n+' год (10-й символ VIN: '+y+')',makeCode(model,t,y)]).filter(x=>x[1]);
   $('result').hidden=!list.length;$('hint').hidden=false;
   $('clear').disabled=!$('tail').value;
   $('tail').setAttribute('aria-invalid',/[^0-9]/.test(t)||t.length>6);
