@@ -7,6 +7,13 @@
 <title>Код Changan</title>
 <meta name="robots" content="noindex">
 <script async src="https://telegram.org/js/telegram-web-app.js" onload="initTg()"></script>
+<meta name="theme-color" content="#020703">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Changan">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 :root{color-scheme:dark;--bg:#020703;--g:#7dffa0;--dim:#4fd478;--line:#23803f}
 *{box-sizing:border-box;border-radius:0}
@@ -38,6 +45,8 @@ input[aria-invalid=true]{border-color:#ff4b3e;color:#ff6a5e}
 .year{font-size:16px;color:var(--g)}
 .code{font-size:clamp(22px,8vw,36px);letter-spacing:.02em;color:#e6ffec;font-weight:700;white-space:nowrap}
 .part i{font-style:normal;color:var(--dim);opacity:.6;text-shadow:none}
+#install{margin-top:22px;text-align:center;color:var(--dim);font-size:15px}
+#install button{width:100%}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){h1:after{animation:none}}
 </style>
@@ -52,6 +61,7 @@ MODEM 14400 ... CONNECT OK</p>
 <input id="tail" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000">
 <button id="clear" disabled>[ ОЧИСТИТЬ ]</button>
 <div class="screen"><div id="result" hidden></div><p id="hint" aria-live="polite"></p></div>
+<div id="install" hidden><button id="add" hidden>[ УСТАНОВИТЬ ]</button><span id="how"></span></div>
 </main>
 <script>
 /*CORE*/
@@ -89,5 +99,21 @@ render();
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{
   document.querySelectorAll('.part i').forEach(i=>i.textContent=Math.random()*10|0);
 },70);
+// PWA: офлайн и подсказка установки
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),android=/Android/.test(ua);
+const installed=matchMedia('(display-mode:standalone)').matches||navigator.standalone;
+const inTg=/tgWebApp/.test(location.hash);
+if(!installed&&!inTg&&(ios||android)){
+  $('how').textContent=ios?'Установка: Safari → «Поделиться» → «На экран „Домой“»':'Установка: Chrome → меню ⋮ → «Установить приложение»';
+  $('install').hidden=false;
+}
+let ask;
+addEventListener('beforeinstallprompt',e=>{
+  if(inTg)return;
+  e.preventDefault();ask=e;$('install').hidden=false;$('add').hidden=false;$('how').hidden=true;
+});
+$('add').onclick=async()=>{if(!ask)return;const p=ask;ask=null;await p.prompt();$('install').hidden=true};
+addEventListener('appinstalled',()=>$('install').hidden=true);
 </script>
 </body></html>
