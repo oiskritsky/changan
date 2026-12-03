@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>function initTg(){const tg=window.Telegram&&Telegram.WebApp;if(!tg)return;tg.ready();tg.expand();try{tg.setHeaderColor("#020703");tg.setBackgroundColor("#020703")}catch(_){}}</script>
+<title>Код Changan</title>
+<meta name="robots" content="noindex">
+<script async src="https://telegram.org/js/telegram-web-app.js" onload="initTg()"></script>
+<style>
+:root{color-scheme:dark;--bg:#020703;--g:#7dffa0;--dim:#4fd478;--line:#23803f}
+*{box-sizing:border-box;border-radius:0}
+body{margin:0;min-height:100vh;padding:20px 16px calc(20px + env(safe-area-inset-bottom));background:var(--bg);color:var(--g);font:17px/1.35 Consolas,"Roboto Mono",Menlo,"Courier New",monospace;text-shadow:0 0 8px #39ff6a33}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(#0000 0 3px,#0002 3px 4px)}
+main{max-width:440px;margin:auto}
+.boot{margin:0;color:var(--dim);font-size:14px;white-space:pre-line}
+h1{font-size:24px;margin:14px 0 18px}
+h1:after{content:"\2588";margin-left:6px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.label{display:block;color:var(--dim);font-size:16px;margin:18px 0 8px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{min-height:48px;border:1px solid var(--line);font:inherit;font-weight:700;color:inherit;text-shadow:inherit;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.row button{font-size:20px}
+.row button[aria-pressed=true]{background:var(--g);color:#021006;border-color:var(--g);text-shadow:none}
+button:active{background:#0d4a20}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+input{width:100%;height:64px;border:1px solid var(--line);background:#031007;color:var(--g);font:700 34px Consolas,"Roboto Mono",Menlo,monospace;letter-spacing:.2em;text-indent:.2em;text-align:center;text-shadow:inherit;caret-color:var(--g)}
+input::placeholder{color:var(--line)}
+input:focus{outline:0;border-color:var(--g)}
+input[aria-invalid=true]{border-color:#ff4b3e;color:#ff6a5e}
+#clear{width:100%;margin-top:8px}
+#clear:disabled{opacity:.4;cursor:default}
+.screen{margin-top:22px;border:1px double var(--g);outline:1px solid var(--line);outline-offset:3px;background:#031007}
+#hint{margin:0;padding:28px 14px;text-align:center;font-size:16px}
+#result:not([hidden])+#hint{padding:14px;border-top:1px dashed var(--line)}
+.item{display:grid;gap:6px;padding:16px 10px;text-align:center}
+.item+.item{border-top:1px dashed var(--line)}
+.year{font-size:16px;color:var(--g)}
+.code{font-size:clamp(22px,8vw,36px);letter-spacing:.02em;color:#e6ffec;font-weight:700;white-space:nowrap}
+.part i{font-style:normal;color:var(--dim);opacity:.6;text-shadow:none}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){h1:after{animation:none}}
+</style>
+</head>
+<body><main>
+<p class="boot">CHANGAN SYSTEM v1.0
+MODEM 14400 ... CONNECT OK</p>
+<h1>C:\&gt;CHANGAN.EXE</h1>
+<span class="label">&gt; МОДЕЛЬ</span>
+<div class="row" id="models"><button data-v="Q05">Q05</button><button data-v="A05">A05</button><button data-v="S05">S05</button></div>
+<label class="label" for="tail">&gt; ПОСЛЕДНИЕ 6 ЦИФР VIN</label>
+<input id="tail" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000">
+<button id="clear" disabled>[ ОЧИСТИТЬ ]</button>
+<div class="screen"><div id="result" hidden></div><p id="hint" aria-live="polite"></p></div>
+</main>
+<script>
+/*CORE*/
+const PAIRS={Q05:'10',A05:'00',S05:{T:'90',S:'91',R:'52'}};
+function makeCode(model,tail,year){
+  if(!/^[0-9]{0,6}$/.test(tail))return null;
+  tail=tail.padEnd(6,'_');
+  const p=model==='S05'?PAIRS.S05[year]:PAIRS[model];
+  if(!p)return null;
+  const s=[0,3,2,5,1,4].map(i=>tail[i]).join('');
+  return '*#'+s.slice(0,2)+p[0]+s.slice(2,4)+p[1]+s.slice(4)+'#*';
+}
+/*END*/
+const $=id=>document.getElementById(id);
+let model='';
+const YEARS=[['T','2026'],['S','2025'],['R','2024']];
+function render(){
+  document.querySelectorAll('#models button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===model));
+  const t=$('tail').value.trim();
+  const list=(model==='S05'?YEARS.map(([y,n])=>[n+' год (10-й символ VIN: '+y+')',makeCode(model,t,y)]):[['',makeCode(model,t)]]).filter(x=>x[1]);
+  $('result').hidden=!list.length;$('hint').hidden=false;
+  $('clear').disabled=!$('tail').value;
+  $('tail').setAttribute('aria-invalid',/[^0-9]/.test(t)||t.length>6);
+  $('result').innerHTML=list.map(([n,c])=>'<div class="item">'+(n?'<span class="year">'+n+'</span>':'')+'<span class="code'+(c.includes("_")?" part":"")+'">'+c.replace(/^(..)(..)(...)(...)(..)$/,'$1 $2 $3 $4 $5').replace(/_/g,"<i aria-hidden=true>_</i>")+'</span></div>').join('');
+  $('hint').textContent=!model?'Выберите модель':/[^0-9]/.test(t)?'Нужны только цифры':t.length>6?'Лишние цифры: нужно ровно 6':t.length===6?'*** ДОСТУП РАЗРЕШЁН ***':'ПОДБОР КОДА... '+t.length+'/6';
+}
+$('models').onclick=e=>{const b=e.target.closest('button');if(b){model=b.dataset.v;render()}};
+$('tail').oninput=render;
+$('tail').onpaste=e=>{
+  const v=e.clipboardData.getData('text').replace(/\s/g,'');
+  if(v.length>6){e.preventDefault();$('tail').value=v.slice(-6);render()}
+};
+$('clear').onclick=()=>{$('tail').value='';render();$('tail').focus()};
+render();
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{
+  document.querySelectorAll('.part i').forEach(i=>i.textContent=Math.random()*10|0);
+},70);
+</script>
+</body></html>
