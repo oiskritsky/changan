@@ -147,11 +147,13 @@ async function renderVigo(){
   $('clear').disabled=!raw[0].trim()&&!raw[1].trim();
   $('pdsn').setAttribute('aria-invalid',badP);$('sn').setAttribute('aria-invalid',badS);
   $('result').hidden=false;$('hint').hidden=false;
-  // все пароли на экране парами (удобнее вводить руками) и одним кеглем; в буфер уходят слитно
-  const rows=[['PASS 1 · ИНЖЕНЕРНОЕ МЕНЮ (ИЗ PDSN)',p1]];
-  if(su)rows.push(['PASS 2 · SU (ИЗ PERSIST.RADIO.SN)',p2]);
-  rows.push(['PASS 3 · МАСТЕР (РЕЗЕРВНЫЙ)',MASTER]);
-  $('result').innerHTML=rows.map(([n,c])=>'<div class="item"><span class="year">'+n+'</span><span class="code split'+(c?'':' dim')+'">'+(c&&c.match(/../g).join(' ')||'—')+'</span></div>').join('');
+  // все пароли на экране парами (удобнее вводить руками) и одним кеглем; в буфер уходят слитно.
+  // Пока поле пустое — «подбор»: неизвестные позиции мерцают, как код у Changan до ввода
+  const hx=n=>'<i class="hx" aria-hidden=true>_</i>'.repeat(n);
+  const rows=[['PASS 1 · ИНЖЕНЕРНОЕ МЕНЮ (ИЗ PDSN)',p1,!badP&&'Df Cs '+hx(2)+' '+hx(2)+' '+hx(2)+' '+hx(2)+' #!']];
+  if(su)rows.push(['PASS 2 · SU (ИЗ PERSIST.RADIO.SN)',p2,!badS&&'Df Cs '+hx(2)+' '+hx(2)+' #!']);
+  rows.push(['PASS 3 · МАСТЕР (РЕЗЕРВНЫЙ)',MASTER,null]);
+  $('result').innerHTML=rows.map(([n,c,blank])=>'<div class="item"><span class="year">'+n+'</span><span class="code split'+(c?'':blank?' part':' dim')+'">'+(c&&c.match(/../g).join(' ')||blank||'—')+'</span></div>').join('');
   const need=[!pdsn&&'PDSN',su&&!sn&&'PERSIST.RADIO.SN'].filter(Boolean);
   $('hint').textContent=badP||su&&badS?'Только буквы и цифры':!crypto.subtle?'Нужен HTTPS: шифрование недоступно':need.length?'ПОДБОР ПАРОЛЯ... ВВЕДИТЕ '+need.join(' И '):'*** ДОСТУП РАЗРЕШЁН ***';
   vigoCopy=[p1&&'PASS 1: '+p1,p2&&'PASS 2: '+p2,'PASS 3: '+MASTER].filter(Boolean).join('\n');
@@ -168,7 +170,7 @@ $('fold').onclick=()=>{
 };
 render();
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{
-  document.querySelectorAll('.part i').forEach(i=>i.textContent=Math.random()*10|0);
+  document.querySelectorAll('.part i').forEach(i=>i.textContent=i.className?(Math.random()*16|0).toString(16):Math.random()*10|0);
 },70);
 // PWA: офлайн и подсказка установки
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
