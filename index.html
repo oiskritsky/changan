@@ -60,9 +60,9 @@ input[aria-invalid=true]{border-color:#ff4b3e;color:#ff6a5e}
 </style>
 </head>
 <body><main>
-<p class="boot">CHANGAN SYSTEM v1.0
-MODEM 14400 ... CONNECT OK</p>
-<h1>C:\&gt;CHANGAN.EXE</h1>
+<p class="boot"><span id="sys">CHANGAN</span> SYSTEM v1.0
+MODEM <span id="modem">14400</span> ... CONNECT OK</p>
+<h1 id="brand">C:\&gt;CHANGAN.EXE</h1>
 <span class="label">&gt; МОДЕЛЬ</span>
 <div class="row" id="models"><button data-v="Q05">Q05</button><button data-v="A05">A05</button><button data-v="S05">S05</button><button data-v="VIGO">VIGO</button></div>
 <div id="changan">
@@ -100,9 +100,17 @@ function makeCode(model,tail,year){
 const $=id=>document.getElementById(id);
 let model='';
 const YEARS=[['V','2027'],['T','2026'],['S','2025'],['R','2024']];
+// «скорость модема» в строке загрузки — случайная, но одна на весь день: сид = текущая дата
+const MODEM_SPEEDS=[300,1200,2400,4800,9600,14400,19200,28800,33600,57600,115200];
+{
+  const d=new Date();
+  $('modem').textContent=MODEM_SPEEDS[(Math.imul((d.getFullYear()*100+d.getMonth()+1)*100+d.getDate(),2654435761)>>>16)%MODEM_SPEEDS.length];
+}
 function render(){
   document.querySelectorAll('#models button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===model));
   const vigo=model==='VIGO';
+  const name=vigo?'DONGFENG':'CHANGAN';  // «программа» на экране называется по марке
+  $('sys').textContent=name;$('brand').textContent='C:\\>'+name+'.EXE';document.title='Код '+(vigo?'DongFeng':'Changan');
   $('changan').hidden=vigo;$('vigo').hidden=!vigo;$('copy').hidden=!vigo;
   if(vigo)return renderVigo();
   const t=$('tail').value.trim();
