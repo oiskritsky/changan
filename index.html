@@ -37,9 +37,14 @@ input:focus{outline:0;border-color:var(--g)}
 input[aria-invalid=true]{border-color:#ff4b3e;color:#ff6a5e}
 #vigo input{height:56px;font-size:22px;letter-spacing:.08em;text-transform:uppercase}
 .code.dim{color:var(--dim);opacity:.6}
+.code.split{font-size:clamp(18px,6.3vw,30px)}
 .row button:last-child{grid-column:1/-1}
-#clear,#copy{width:100%;margin-top:8px}
+#acts{display:flex;gap:8px;margin-top:8px}
+#acts button{flex:1 1 auto;white-space:nowrap}
 #clear:disabled,#copy:disabled{opacity:.4;cursor:default}
+.fold{width:100%;margin-top:14px;padding:0;border:0;text-align:left;font-size:16px;color:var(--dim)}
+.fold::before{content:'[+] '}
+.fold[aria-expanded=true]::before{content:'[-] '}
 .screen{margin-top:22px;border:1px double var(--g);outline:1px solid var(--line);outline-offset:3px;background:#031007}
 #hint{margin:0;padding:28px 14px;text-align:center;font-size:16px}
 #result:not([hidden])+#hint{padding:14px;border-top:1px dashed var(--line)}
@@ -67,11 +72,16 @@ MODEM 14400 ... CONNECT OK</p>
 <div id="vigo" hidden>
 <label class="label" for="pdsn">&gt; PDSN</label>
 <input id="pdsn" inputmode="text" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="H03000631BBR0606">
+<button id="fold" class="fold" aria-expanded="false" aria-controls="surow">PASS 2 · SU (PERSIST.RADIO.SN)</button>
+<div id="surow" hidden>
 <label class="label" for="sn">&gt; PERSIST.RADIO.SN</label>
 <input id="sn" inputmode="text" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="M925128CHF080800680">
-<button id="copy" disabled>[ КОПИРОВАТЬ ]</button>
 </div>
+</div>
+<div id="acts">
+<button id="copy" disabled hidden>[ КОПИРОВАТЬ ]</button>
 <button id="clear" disabled>[ ОЧИСТИТЬ ]</button>
+</div>
 <div class="screen"><div id="result" hidden></div><p id="hint" aria-live="polite"></p></div>
 <div id="install" hidden><button id="add" hidden>[ УСТАНОВИТЬ ]</button><span id="how"></span></div>
 </main>
@@ -93,7 +103,7 @@ const YEARS=[['V','2027'],['T','2026'],['S','2025'],['R','2024']];
 function render(){
   document.querySelectorAll('#models button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===model));
   const vigo=model==='VIGO';
-  $('changan').hidden=vigo;$('vigo').hidden=!vigo;
+  $('changan').hidden=vigo;$('vigo').hidden=!vigo;$('copy').hidden=!vigo;
   if(vigo)return renderVigo();
   const t=$('tail').value.trim();
   const list=YEARS.map(([y,n])=>[n+' год (10-й символ VIN: '+y+')',makeCode(model,t,y)]).filter(x=>x[1]);
@@ -121,21 +131,32 @@ async function pass1(pdsn){
   return 'DfCs'+hex(await sha(hex(await sha(s)))).slice(0,8)+'#!';
 }
 async function renderVigo(){
-  const seq=++vigoSeq,raw=[$('pdsn').value,$('sn').value],bad=raw.some(v=>/[^0-9A-Za-z\s]/.test(v)),[pdsn,sn]=raw.map(v=>v.replace(/\s/g,'').toUpperCase());
-  const p1=!bad&&pdsn&&crypto.subtle?await pass1(pdsn):'',p2=!bad&&sn?'DfCs'+sn.slice(-4)+'#!':'';
+  const seq=++vigoSeq,inv=v=>/[^0-9A-Za-z\s]/.test(v),raw=[$('pdsn').value,$('sn').value],badP=inv(raw[0]),badS=inv(raw[1]);
+  const [pdsn,sn]=raw.map(v=>v.replace(/\s/g,'').toUpperCase()),su=$('fold').getAttribute('aria-expanded')==='true';  // su: спойлер persist.radio.sn раскрыт
+  const p1=!badP&&pdsn&&crypto.subtle?await pass1(pdsn):'',p2=su&&!badS&&sn?'DfCs'+sn.slice(-4)+'#!':'';
   if(seq!==vigoSeq)return;  // поля уже изменились, пока считался хэш
+  $('surow').hidden=!su;
   $('clear').disabled=!raw[0].trim()&&!raw[1].trim();
-  $('pdsn').setAttribute('aria-invalid',/[^0-9A-Za-z\s]/.test(raw[0]));$('sn').setAttribute('aria-invalid',/[^0-9A-Za-z\s]/.test(raw[1]));
+  $('pdsn').setAttribute('aria-invalid',badP);$('sn').setAttribute('aria-invalid',badS);
   $('result').hidden=false;$('hint').hidden=false;
-  $('result').innerHTML=[['PASS 1 · ИНЖЕНЕРНОЕ МЕНЮ (ИЗ PDSN)',p1],['PASS 2 · SU (ИЗ PERSIST.RADIO.SN)',p2],['PASS 3 · МАСТЕР (РЕЗЕРВНЫЙ)',MASTER]].map(([n,c])=>'<div class="item"><span class="year">'+n+'</span><span class="code'+(c?'':' dim')+'">'+(c||'—')+'</span></div>').join('');
-  $('hint').textContent=bad?'Только буквы и цифры':!crypto.subtle?'Нужен HTTPS: шифрование недоступно':pdsn&&sn?'*** ДОСТУП РАЗРЕШЁН ***':'ПОДБОР ПАРОЛЯ... ВВЕДИТЕ PDSN И PERSIST.RADIO.SN';
+  // все пароли на экране парами (удобнее вводить руками) и одним кеглем; в буфер уходят слитно
+  const rows=[['PASS 1 · ИНЖЕНЕРНОЕ МЕНЮ (ИЗ PDSN)',p1]];
+  if(su)rows.push(['PASS 2 · SU (ИЗ PERSIST.RADIO.SN)',p2]);
+  rows.push(['PASS 3 · МАСТЕР (РЕЗЕРВНЫЙ)',MASTER]);
+  $('result').innerHTML=rows.map(([n,c])=>'<div class="item"><span class="year">'+n+'</span><span class="code split'+(c?'':' dim')+'">'+(c&&c.match(/../g).join(' ')||'—')+'</span></div>').join('');
+  const need=[!pdsn&&'PDSN',su&&!sn&&'PERSIST.RADIO.SN'].filter(Boolean);
+  $('hint').textContent=badP||su&&badS?'Только буквы и цифры':!crypto.subtle?'Нужен HTTPS: шифрование недоступно':need.length?'ПОДБОР ПАРОЛЯ... ВВЕДИТЕ '+need.join(' И '):'*** ДОСТУП РАЗРЕШЁН ***';
   vigoCopy=[p1&&'PASS 1: '+p1,p2&&'PASS 2: '+p2,'PASS 3: '+MASTER].filter(Boolean).join('\n');
   $('copy').disabled=!vigoCopy;
 }
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(vigoCopy)}
   catch(_){const t=document.createElement('textarea');t.value=vigoCopy;document.body.append(t);t.select();document.execCommand('copy');t.remove()}
-  $('copy').textContent='[ СКОПИРОВАНО ✓ ]';setTimeout(()=>$('copy').textContent='[ КОПИРОВАТЬ ]',1500);
+  $('copy').textContent='[ ГОТОВО ✓ ]';setTimeout(()=>$('copy').textContent='[ КОПИРОВАТЬ ]',1500);
+};
+$('fold').onclick=()=>{
+  const open=$('fold').getAttribute('aria-expanded')!=='true';
+  $('fold').setAttribute('aria-expanded',open);if(open)$('sn').focus();render();
 };
 render();
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{
